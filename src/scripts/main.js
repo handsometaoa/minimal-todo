@@ -24,7 +24,7 @@ import {
 import { getRepositories } from './storage/index.js';
 import { getUserProvider } from './user/index.js';
 import { maybeRunOnboarding, replayOnboarding } from './onboarding.js';
-import { exportTodoData, importTodoData, primeFileDialogGuard } from './data-transfer.js';
+import { exportTodoData, importTodoData, importTodoDataViaPicker, primeFileDialogGuard } from './data-transfer.js';
 import {
     addTodo,
     addTodoWithDue,
@@ -77,6 +77,161 @@ import {
     updateDuePresetChips,
     renderDueSlotSettings
 } from './ui.js';
+
+// 设置页原生 <select> 的弹层由系统接管：在始终置顶的无边框面板上会被面板遮挡、
+// 位置不可控。这里保留原生 select 作为值和 change 事件来源，只拦截原生弹层，改用页面内菜单。
+let customSelectMenu = null;
+
+function closeCustomSelectMenu({ restoreFocus = false } = {}) {
+    if (!customSelectMenu) return;
+    const { menu, select } = customSelectMenu;
+    customSelectMenu = null;
+    menu.remove();
+    select.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) select.focus({ preventScroll: true });
+}
+
+function openCustomSelectMenu(select) {
+    closeCustomSelectMenu();
+    if (select.disabled || !select.options.length) return;
+
+    const menu = document.createElement('div');
+    menu.className = 'select-menu';
+    menu.setAttribute('role', 'listbox');
+    const items = [];
+    Array.from(select.options).forEach((option) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'select-menu__item';
+        item.setAttribute('role', 'option');
+        const isSelected = option.value === select.value;
+        item.classList.toggle('is-selected', isSelected);
+        item.setAttribute('aria-selected', String(isSelected));
+        item.textContent = option.textContent.trim();
+        item.disabled = option.disabled;
+        item.addEventListener('click', () => {
+            const changed = select.value !== option.value;
+            select.value = option.value;
+            if (changed) select.dispatchEvent(new Event('change', { bubbles: true }));
+            closeCustomSelectMenu({ restoreFocus: true });
+        });
+        menu.appendChild(item);
+        items.push(item);
+    });
+    document.body.appendChild(menu);
+
+    const rect = select.getBoundingClientRect();
+    const margin = 6;
+    const width = Math.round(rect.width);
+    menu.style.width = `${width}px`;
+    const menuHeight = menu.offsetHeight;
+    const spaceBelow = window.innerHeight - rect.bottom - margin;
+    const spaceAbove = rect.top - margin;
+    const openUp = menuHeight > spaceBelow && spaceAbove > spaceBelow;
+    const left = Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - width - 8));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${Math.round(openUp ? Math.max(8, rect.top - menuHeight - margin) : rect.bottom + margin)}px`;
+
+    select.setAttribute('aria-expanded', 'true');
+    customSelectMenu = { select, menu, items };
+    const focusTarget =
+        items.find((item) => item.classList.contains('is-selected') && !item.disabled) ||
+        items.find((item) => !item.disabled);
+    focusTarget?.focus({ preventScroll: true });
+}
+
+function bindCustomSelectMenus() {
+    document.addEventListener(
+        'mousedown',
+        (event) => {
+            if (!(event.target instanceof Element)) return;
+            if (event.target.closest('select.settings-select')) {
+                // 阻止系统原生下拉；真正的打开/关闭在 click 里处理（兼容点击 label 触发的合成 click）
+                event.preventDefault();
+                return;
+            }
+            if (customSelectMenu && !event.target.closest('.select-menu')) closeCustomSelectMenu();
+        },
+        true
+    );
+
+    document.addEventListener(
+        'click',
+        (event) => {
+            if (!(event.target instanceof Element)) return;
+            const select = event.target.closest('select.settings-select');
+            if (!select || select.disabled) return;
+            event.preventDefault();
+            select.focus({ preventScroll: true });
+            if (customSelectMenu?.select === select) closeCustomSelectMenu({ restoreFocus: true });
+            else openCustomSelectMenu(select);
+        },
+        true
+    );
+
+    document.addEventListener(
+        'keydown',
+        (event) => {
+            if (customSelectMenu) {
+                const enabledItems = customSelectMenu.items.filter((item) => !item.disabled);
+                const currentIndex = enabledItems.indexOf(document.activeElement);
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closeCustomSelectMenu({ restoreFocus: true });
+                    return;
+                }
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!enabledItems.length) return;
+                    const delta = event.key === 'ArrowDown' ? 1 : -1;
+                    const nextIndex = (Math.max(0, currentIndex) + delta + enabledItems.length) % enabledItems.length;
+                    enabledItems[nextIndex].focus({ preventScroll: true });
+                    return;
+                }
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (
+                        document.activeElement instanceof HTMLElement &&
+                        document.activeElement.classList.contains('select-menu__item')
+                    ) {
+                        document.activeElement.click();
+                    }
+                    return;
+                }
+                if (event.key === 'Tab') {
+                    closeCustomSelectMenu({ restoreFocus: true });
+                    return;
+                }
+                return;
+            }
+            if (!(event.target instanceof Element)) return;
+            const select = event.target.closest('select.settings-select');
+            if (!select || select.disabled) return;
+            if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                event.stopPropagation();
+                openCustomSelectMenu(select);
+            }
+        },
+        true
+    );
+
+    document.addEventListener(
+        'scroll',
+        (event) => {
+            if (!customSelectMenu) return;
+            // 菜单自身滚动（选项多时）不算，其余滚动（如设置页滚动）关闭菜单
+            if (event.target instanceof Element && event.target.closest('.select-menu')) return;
+            closeCustomSelectMenu();
+        },
+        true
+    );
+    window.addEventListener('resize', () => closeCustomSelectMenu());
+    window.addEventListener('blur', () => closeCustomSelectMenu());
+}
 
 export function bindEvents() {
     elements.edgeStrip.addEventListener('click', () => {
@@ -420,7 +575,9 @@ export function bindEvents() {
     elements.exportDataButton?.addEventListener('click', () => {
         void exportTodoData();
     });
-    elements.importDataButton?.addEventListener('click', () => {
+    elements.importDataButton?.addEventListener('click', async () => {
+        // 系统级独立选择框优先；宿主不支持时退回 <input>（macOS 上为 sheet 式，可能被锚出屏幕）
+        if (await importTodoDataViaPicker()) return;
         primeFileDialogGuard();
         elements.importDataInput?.click();
     });
@@ -499,6 +656,29 @@ export function bindEvents() {
         syncDuePopover();
         syncTodoListOverflow();
     });
+
+    // 输入框聚焦期间把窗口置顶层降为 floating，让 macOS 输入法候选框/原生日期选择器
+    // 浮到面板上方；失焦后恢复 screen-saver，继续压过其他置顶窗口。
+    // （select 已改为页面内自绘菜单，不再依赖原生弹层，无需降层）
+    const isPopupAnchor = (target) =>
+        target instanceof Element && Boolean(target.closest('input, textarea, [contenteditable="true"]'));
+    const syncTypingState = (active) => {
+        if (typeof host?.setTypingActive === 'function') host.setTypingActive(active);
+    };
+    document.addEventListener('focusin', (event) => {
+        if (isPopupAnchor(event.target)) syncTypingState(true);
+    });
+    document.addEventListener('focusout', (event) => {
+        if (!isPopupAnchor(event.target)) return;
+        // focusout 先于下一个 focusin 触发，等焦点落定再判断，避免输入框之间切换时闪回高置顶层
+        window.setTimeout(() => syncTypingState(isPopupAnchor(document.activeElement)), 0);
+    });
+    // 窗口重新获得焦点时输入框的 DOM 焦点仍在，不会补发 focusin，这里主动校正一次
+    window.addEventListener('focus', () => syncTypingState(isPopupAnchor(document.activeElement)));
+    window.addEventListener('blur', () => syncTypingState(false));
+
+    bindCustomSelectMenus();
+
     updateDueToggleState();
 }
 
@@ -532,10 +712,18 @@ export async function init() {
     const onReminderDismiss = (id) => {
         state.ui.pendingReminders = state.ui.pendingReminders.filter((item) => item.id !== id);
     };
+    // 提醒窗内直接完成：清出提醒列表并走与面板内完成一致的落库/渲染流程
+    const onReminderComplete = (id) => {
+        const todoId = String(id || '');
+        if (!todoId) return;
+        state.ui.pendingReminders = state.ui.pendingReminders.filter((item) => item.id !== todoId);
+        completeTodo(todoId);
+    };
     const onReminderEmpty = () => {
         state.ui.pendingReminders = [];
     };
     host?.onReminderEvent?.('dismiss', onReminderDismiss);
+    host?.onReminderEvent?.('complete', onReminderComplete);
     host?.onReminderEvent?.('empty', onReminderEmpty);
     startDueReminderLoop((dueTodos) => {
         const known = new Set(state.ui.pendingReminders.map((item) => item.id));

@@ -10,7 +10,7 @@ import {
     persist
 } from './core.js';
 import { getRepositories } from './storage/index.js';
-import { showToast, syncView, updateDuePresetChips } from './ui.js';
+import { showToast, syncView, updateDuePresetChips, openPanelWithLatestData } from './ui.js';
 
 const FILE_DIALOG_GUARD_MS = 10000;
 
@@ -166,6 +166,62 @@ export async function exportTodoData() {
     }
 }
 
+async function applyImportedRawText(rawText) {
+    const { data: importedData, settings: importedSettings } = parseImportedPayload(rawText);
+    mergeImportedData(importedData);
+    // 合并结果全量落库（事务替换）
+    persist(
+        getRepositories().todos.bulkReplace({
+            todos: state.data.todos,
+            completed: state.data.completed
+        }),
+        '导入数据保存失败，请重试'
+    );
+    // v2 导出包含设置（主题/快捷提醒时间）：一并还原
+    let settingsNote = '';
+    if (importedSettings) {
+        persistThemeSettings(importedSettings);
+        updateDuePresetChips();
+        settingsNote = '，设置已还原';
+    }
+    syncView();
+    showToast(`已导入 ${importedData.todos.length} 条待办和 ${importedData.completed.length} 条已完成${settingsNote}`);
+    // 独立选择框弹出时窗口可能已失焦收起：导入完成后重新展开面板，让用户看到结果
+    if (!state.ui.isPanelOpen) openPanelWithLatestData();
+}
+
+// 优先走宿主提供的系统级独立文件选择框（避开 macOS 上 sheet 式选择框被锚出屏幕的问题）。
+// 返回 true 表示流程已接管；返回 false 表示宿主不支持，调用方应退回 <input type=file>
+export async function importTodoDataViaPicker() {
+    if (!hasMembershipAccess()) {
+        showToast('未开通 SVIP，无法使用数据导入权益', 'error');
+        return true;
+    }
+    if (typeof host?.pickImportFile !== 'function') return false;
+    // 选择框打开期间窗口会持续失焦；固定 10s 守卫过期后焦点监视会把面板收起
+    // （用户还在选文件时面板就从边缘消失）。选择框打开期间持续续期守卫，
+    // 关闭后由 finally 停止续期，守卫自然过期恢复常规失焦收起
+    let guardTimer = null;
+    try {
+        primeFileDialogGuard();
+        guardTimer = window.setInterval(() => primeFileDialogGuard(2000), 1000);
+        const picked = await host.pickImportFile();
+        if (picked === null) return false;
+        if (picked.canceled) return true;
+        if (!picked.ok || !picked.content) {
+            showToast(picked.message || '导入失败，未读取到文件内容', 'error');
+            return true;
+        }
+        await applyImportedRawText(picked.content);
+    } catch (error) {
+        console.error('Failed to import todo data via picker:', error);
+        showToast('导入失败，请检查 JSON 文件格式', 'error');
+    } finally {
+        if (guardTimer) window.clearInterval(guardTimer);
+    }
+    return true;
+}
+
 export async function importTodoData(file) {
     if (!hasMembershipAccess()) {
         showToast('未开通 SVIP，无法使用数据导入权益', 'error');
@@ -178,27 +234,7 @@ export async function importTodoData(file) {
             showToast('导入失败，未读取到文件内容', 'error');
             return;
         }
-        const { data: importedData, settings: importedSettings } = parseImportedPayload(rawText);
-        mergeImportedData(importedData);
-        // 合并结果全量落库（事务替换）
-        persist(
-            getRepositories().todos.bulkReplace({
-                todos: state.data.todos,
-                completed: state.data.completed
-            }),
-            '导入数据保存失败，请重试'
-        );
-        // v2 导出包含设置（主题/快捷提醒时间）：一并还原
-        let settingsNote = '';
-        if (importedSettings) {
-            persistThemeSettings(importedSettings);
-            updateDuePresetChips();
-            settingsNote = '，设置已还原';
-        }
-        syncView();
-        showToast(
-            `已导入 ${importedData.todos.length} 条待办和 ${importedData.completed.length} 条已完成${settingsNote}`
-        );
+        await applyImportedRawText(rawText);
     } catch (error) {
         console.error('Failed to import todo data:', error);
         showToast('导入失败，请检查 JSON 文件格式', 'error');

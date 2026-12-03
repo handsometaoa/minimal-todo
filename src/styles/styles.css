@@ -944,11 +944,12 @@ body[data-mode='desktop'] .settings-card--dock {
     border: 0;
     padding: 0;
     background: transparent;
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(2, 3px);
+    grid-auto-rows: 3px;
     gap: 3px;
+    align-content: center;
+    justify-content: center;
     cursor: grab;
     touch-action: none;
     opacity: 0;
@@ -963,8 +964,8 @@ body[data-mode='desktop'] .settings-card--dock {
 }
 
 .todo-handle span {
-    width: 4px;
-    height: 4px;
+    width: 3px;
+    height: 3px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.55);
 }
@@ -1397,8 +1398,9 @@ body.is-sorting {
     color: var(--text-primary);
     background: var(--field-surface);
     outline: none;
+    /* 用 background-color 过渡：background 简写会连带位置/图片一起动画，hover 时箭头会左右滑动 */
     transition:
-        background var(--transition),
+        background-color var(--transition),
         border-color var(--transition),
         box-shadow var(--transition),
         transform var(--transition);
@@ -1479,6 +1481,55 @@ body.is-sorting {
 .settings-select:disabled,
 .theme-color-text:disabled,
 .theme-color-picker:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+}
+
+/* 页面内自绘下拉菜单：替代 macOS 原生 select 弹层（原生弹层会盖在控件上方且不受控制）。
+   挂在 body 上、position: fixed，按控件矩形定位，空间不足时上翻。 */
+.select-menu {
+    position: fixed;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-elevated);
+    box-shadow: var(--shadow-panel);
+    max-height: min(280px, 60vh);
+    overflow-y: auto;
+}
+
+.select-menu__item {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.select-menu__item:hover,
+.select-menu__item:focus-visible {
+    background: var(--primary-soft);
+    outline: none;
+}
+
+.select-menu__item.is-selected {
+    color: var(--primary-bright);
+    background: var(--primary-soft);
+}
+
+.select-menu__item:disabled {
     opacity: 0.48;
     cursor: not-allowed;
 }
@@ -1629,7 +1680,7 @@ body.is-sorting {
     background: var(--field-surface);
     cursor: pointer;
     transition:
-        background var(--transition),
+        background-color var(--transition),
         border-color var(--transition),
         box-shadow var(--transition);
 }

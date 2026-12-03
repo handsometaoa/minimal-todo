@@ -14,3 +14,4 @@ node_modules/
 
 # 打包产物
 dist/
+/docs/

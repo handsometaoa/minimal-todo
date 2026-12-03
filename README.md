@@ -42,7 +42,7 @@
 
 - 添加 / 编辑 / 删除 / 完成 / 恢复待办，`全部` 视图支持拖动排序
 - 到期时间：快捷预设（今天 / 明天 / 后天 / 下周一，预设时刻可自定义）+ 自定义日期时间面板
-- 到期提醒：30 秒轮询，到期弹出置顶不抢焦点的提醒窗，支持逐条关闭（×）或全部关闭（仅清除本次提醒，不影响待办本身）；已提醒不重复弹
+- 到期提醒：30 秒轮询，到期弹出置顶不抢焦点的提醒窗；单卡片通知样式按内容自适应高度，支持逐条完成 / 关闭或全部关闭（关闭仅清除本次提醒，不影响待办本身）；已提醒不重复弹
 - 过期语义：保存已过期的到期时间不弹提醒（仅提示），改回未来时间自动恢复提醒
 - 筛选视图：`全部` / `过期` / `今天` / `明天` / `本周`；筛选视图内按到期时间升序，`全部` 保持手动顺序
 
@@ -50,7 +50,7 @@
 
 - 深色 / 浅色 / 跟随系统三种外观模式
 - 预设主题色 + 自定义主色 / 辅色
-- 数据管理：JSON 导入 / 导出（导出弹出系统保存对话框，默认下载目录、可自选位置）、清除完成历史
+- 数据管理：JSON 导入 / 导出（均走系统文件对话框，不依赖窗口坐标系）、清除完成历史
 
 ### 桌面形态
 
@@ -149,8 +149,8 @@ npm start
 
 #### 进程与通道
 
-- **主进程**（`electron/main.cjs`）：负责窗口生命周期与宿主能力——贴边布局算法（`todo-sidebar:layout`）、提醒弹窗链路（`todo-reminder:show/ready/empty/dismiss`）、屏幕枚举、系统通知与数据导出
-- **数据通道**（`ipcMain.handle`，异步 invoke）：`app-data:bootstrap` 一次拉全量；`todos:create/update/complete/restore/delete/reorder/bulk-replace`、`completed:clear-expired`、`settings:set`、`user:update-profile`、`device:get/set`
+- **主进程**（`electron/main.cjs`）：负责窗口生命周期与宿主能力——贴边布局算法（`todo-sidebar:layout`）、输入法置顶层联动（`todo-sidebar:typing`）、提醒弹窗链路（`todo-reminder:show/ready/empty/dismiss/complete/resize`）、屏幕枚举、系统通知与数据导入导出
+- **数据通道**（`ipcMain.handle`，异步 invoke）：`app-data:bootstrap` 一次拉全量；`todos:create/update/complete/restore/delete/reorder/bulk-replace`、`completed:clear-expired`、`settings:set`、`user:update-profile`、`device:get/set`；`host:export-file` / `host:import-file` 走系统文件对话框
 - **渲染进程**：页面代码通过 `window.sidebarHost`（`electron/preload.cjs` 经 contextBridge 暴露）调用宿主能力与 `host.db` 数据接口
 
 #### 存储与用户

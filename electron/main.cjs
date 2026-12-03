@@ -24,11 +24,22 @@ const SIDEBAR_EXPANDED_WIDTH = 544;
 const SIDEBAR_EXPANDED_MIN_HEIGHT = 560;
 const SIDEBAR_EXPANDED_MAX_HEIGHT = 900;
 const SIDEBAR_EXPANDED_TOP_PADDING = 8;
-const REMINDER_WINDOW_WIDTH = 300;
-const REMINDER_WINDOW_HEIGHT = 336;
+// 提醒卡片宽 300，窗口四周留 20 给投影；高度由渲染层按内容回传
+const REMINDER_CARD_WIDTH = 300;
+const REMINDER_WINDOW_MARGIN = 20;
+const REMINDER_WINDOW_WIDTH = REMINDER_CARD_WIDTH + REMINDER_WINDOW_MARGIN * 2;
+const REMINDER_WINDOW_MIN_HEIGHT = 160;
+const REMINDER_WINDOW_DEFAULT_HEIGHT = 200;
+const REMINDER_WINDOW_OFFSET = 12;
+const REMINDER_SHOW_FALLBACK_MS = 260;
+const IMPORT_FILE_MAX_BYTES = 20 * 1024 * 1024;
 
 let mainWindow = null;
 let reminderWindow = null;
+let reminderWindowHeight = REMINDER_WINDOW_DEFAULT_HEIGHT;
+let reminderShowPending = false;
+let reminderShowFallbackTimer = null;
+let sidebarTypingActive = false;
 let tray = null;
 let lastReminderPayload = null;
 
@@ -161,13 +172,55 @@ function applySidebarLayout(payload) {
         mainWindow.setBounds(computeBounds(normalized), false);
         // 窗口已被移到真实位置，park 恢复定时器若再触发会用旧收起态 bounds 覆盖
         cancelSidebarParkRestore();
-        mainWindow.setAlwaysOnTop(true, 'screen-saver');
+        mainWindow.setAlwaysOnTop(true, getSidebarTopLevel());
+        applyCrossSpaceVisibility(mainWindow);
         showSidebarWindow();
         return true;
     } catch (error) {
         console.error('Failed to apply sidebar layout:', error);
         return false;
     }
+}
+
+// macOS：窗口默认归属创建时所在的 Space（桌面），alwaysOnTop 只提升当前 Space 内的层级，
+// 不会跨 Space 显示；切换桌面或进入全屏 App 时窗口会「留在」原桌面。
+// 必须显式声明在所有 Space 可见，visibleOnFullScreen 使其能盖在全屏 App 的独立 Space 上。
+function applyCrossSpaceVisibility(win) {
+    if (process.platform !== 'darwin') return;
+    try {
+        if (win && !win.isDestroyed() && typeof win.setVisibleOnAllWorkspaces === 'function') {
+            win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        }
+    } catch (error) {
+        console.error('Failed to set visible on all workspaces:', error);
+    }
+}
+
+// macOS 输入法（拼音等）的候选框窗口层级低于 screen-saver：若常驻 screen-saver，候选框会被
+// 面板压住，表现为打字看不到候选/预编辑文本，但按数字选词仍能上屏。
+// 因此输入框聚焦时降到 floating（高于普通窗口、低于输入法候选框），失焦后恢复 screen-saver
+// 继续压过其他置顶窗口；Windows 会忽略 level 参数，保持原有行为。
+function getSidebarTopLevel() {
+    if (process.platform !== 'darwin') return 'screen-saver';
+    return sidebarTypingActive ? 'floating' : 'screen-saver';
+}
+
+function applySidebarTopLevel() {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    try {
+        mainWindow.setAlwaysOnTop(true, getSidebarTopLevel());
+    } catch (error) {
+        console.error('Failed to set sidebar always-on-top level:', error);
+    }
+}
+
+function setSidebarTypingActive(active) {
+    // 仅 macOS 需要动态降层；Windows 的 setAlwaysOnTop 层级不生效，避免无意义的重复调用
+    if (process.platform !== 'darwin') return;
+    const next = Boolean(active);
+    if (sidebarTypingActive === next) return;
+    sidebarTypingActive = next;
+    applySidebarTopLevel();
 }
 
 // 显示器拓扑/工作区变化、睡眠唤醒后系统可能把贴边窗留在过期位置；按布局意图
@@ -226,6 +279,11 @@ function createMainWindow() {
             backgroundThrottling: false
         }
     });
+    // macOS：加入所有虚拟桌面（Space）并覆盖全屏应用之上。
+    // macOS 的窗口默认只归属创建时所在的 Space，置顶也仅在该 Space 内生效，
+    // 不加这个贴边条会在切换桌面 / 进入全屏应用后「消失」；Windows 无 Space 概念，无需处理
+    applyCrossSpaceVisibility(mainWindow);
+    mainWindow.setAlwaysOnTop(true, getSidebarTopLevel());
     mainWindow.webContents.on('console-message', (_e, level, message, line, sourceId) => {
         // 仅透传渲染层的警告/错误，避免刷屏
         if (level >= 2) console.log(`[renderer] ${message} (${sourceId}:${line})`);
@@ -244,6 +302,7 @@ function createMainWindow() {
         });
         console.log(`[layout] ready-to-show applied=${ok} dock=`, dock, 'bounds=', mainWindow.getBounds());
     });
+    mainWindow.on('hide', () => setSidebarTypingActive(false));
     mainWindow.on('closed', () => {
         mainWindow = null;
     });
@@ -255,9 +314,10 @@ function ensureReminderWindow({ recreate = false } = {}) {
         reminderWindow.destroy();
         reminderWindow = null;
     }
+    reminderWindowHeight = REMINDER_WINDOW_DEFAULT_HEIGHT;
     reminderWindow = new BrowserWindow({
         width: REMINDER_WINDOW_WIDTH,
-        height: REMINDER_WINDOW_HEIGHT,
+        height: REMINDER_WINDOW_DEFAULT_HEIGHT,
         show: false,
         frame: false,
         transparent: true,
@@ -283,6 +343,8 @@ function ensureReminderWindow({ recreate = false } = {}) {
             backgroundThrottling: false
         }
     });
+    // 与主窗口同理：提醒弹窗也要跨 Space、覆盖全屏应用，否则到点提醒看不见
+    applyCrossSpaceVisibility(reminderWindow);
     reminderWindow.loadFile(path.join(__dirname, '..', 'public', 'reminder.html'), {
         query: { mode: 'reminder' }
     });
@@ -292,19 +354,65 @@ function ensureReminderWindow({ recreate = false } = {}) {
     return reminderWindow;
 }
 
-function positionReminderWindow() {
+function getReminderWorkArea() {
+    const primary = screen.getPrimaryDisplay();
+    return primary.workArea || primary.bounds;
+}
+
+function clampReminderWindowHeight(height) {
+    const workArea = getReminderWorkArea();
+    const maxHeight = Math.max(REMINDER_WINDOW_MIN_HEIGHT, (workArea.height || 720) - REMINDER_WINDOW_OFFSET * 2);
+    const numeric = Number(height);
+    const target = Number.isFinite(numeric) ? Math.round(numeric) : REMINDER_WINDOW_DEFAULT_HEIGHT;
+    return Math.min(maxHeight, Math.max(REMINDER_WINDOW_MIN_HEIGHT, target));
+}
+
+function positionReminderWindow(height) {
     if (!reminderWindow || reminderWindow.isDestroyed()) return;
-    const { workArea } = screen.getPrimaryDisplay();
+    const workArea = getReminderWorkArea();
+    const nextHeight = clampReminderWindowHeight(height == null ? reminderWindowHeight : height);
+    reminderWindowHeight = nextHeight;
     // 左上角停靠，距边缘 12px
     reminderWindow.setBounds({
-        x: workArea.x + 12,
-        y: workArea.y + 12,
+        x: workArea.x + REMINDER_WINDOW_OFFSET,
+        y: workArea.y + REMINDER_WINDOW_OFFSET,
         width: REMINDER_WINDOW_WIDTH,
-        height: REMINDER_WINDOW_HEIGHT
+        height: nextHeight
     });
 }
 
+function clearReminderShowFallback() {
+    if (reminderShowFallbackTimer == null) return;
+    clearTimeout(reminderShowFallbackTimer);
+    reminderShowFallbackTimer = null;
+}
+
+function revealReminderWindow() {
+    if (!reminderWindow || reminderWindow.isDestroyed()) return;
+    try {
+        if (!reminderWindow.isVisible()) {
+            // 通知类窗口不抢焦点
+            if (typeof reminderWindow.showInactive === 'function') reminderWindow.showInactive();
+            else reminderWindow.show();
+        }
+    } catch (error) {
+        console.error('Failed to show reminder window:', error);
+    }
+}
+
+function resizeReminderWindow(height) {
+    if (!reminderWindow || reminderWindow.isDestroyed()) return;
+    positionReminderWindow(height);
+    if (!reminderShowPending) return;
+    // 首帧尺寸就绪后再显示，避免窗口先以旧尺寸闪一下
+    reminderShowPending = false;
+    clearReminderShowFallback();
+    revealReminderWindow();
+}
+
 function hideReminderWindow() {
+    reminderShowPending = false;
+    clearReminderShowFallback();
     try {
         if (reminderWindow && !reminderWindow.isDestroyed()) reminderWindow.hide();
     } catch (error) {
@@ -312,23 +420,36 @@ function hideReminderWindow() {
     }
 }
 
-function showReminderWindow(payload, { forceSend = false } = {}) {
+function showReminderWindow(payload, { forceSend = false, recreate = null } = {}) {
     // 隐藏态弹出时重建窗口：透明无边框窗的 HWND 若在跨屏/缩放变化后复用，
     // 输入区域可能与显示内容错位（看得见点不着）；全新创建可绕开该类问题。
-    // 可见态收到新数据则原地复用，避免弹窗闪烁
-    const recreate = !(reminderWindow && !reminderWindow.isDestroyed() && reminderWindow.isVisible());
-    const win = ensureReminderWindow({ recreate });
+    // 可见态收到新数据则原地复用，避免弹窗闪烁。
+    // 注意：ready 握手补发时必须强制复用——首帧尺寸回传前窗口尚不可见，
+    // 若按「不可见就重建」处理会把自己刚创建的窗口销毁，陷入无限重建。
+    const shouldRecreate =
+        recreate == null ? !(reminderWindow && !reminderWindow.isDestroyed() && reminderWindow.isVisible()) : recreate;
+    const win = ensureReminderWindow({ recreate: shouldRecreate });
     positionReminderWindow();
     lastReminderPayload = payload;
     // 页面尚在加载时发送会丢失，由页面的 todo-reminder:ready 握手补发
     if (!win.webContents.isLoading() || forceSend) {
         win.webContents.send('todo-reminder:data', payload);
     }
-    if (!win.isVisible()) {
-        // 通知类窗口不抢焦点
-        if (typeof win.showInactive === 'function') win.showInactive();
-        else win.show();
+    if (win.isVisible()) {
+        reminderShowPending = false;
+        clearReminderShowFallback();
+        return;
     }
+    // 正常情况下由渲染层测量卡片高度后回传 resize，主进程调整尺寸再显示；
+    // 超时兜底避免渲染层异常时窗口一直隐藏
+    reminderShowPending = true;
+    clearReminderShowFallback();
+    reminderShowFallbackTimer = setTimeout(() => {
+        reminderShowFallbackTimer = null;
+        if (!reminderShowPending) return;
+        reminderShowPending = false;
+        revealReminderWindow();
+    }, REMINDER_SHOW_FALLBACK_MS);
 }
 
 function sendToMainWindow(channel, payload) {
@@ -353,6 +474,11 @@ ipcMain.on('todo-sidebar:layout', (_event, payload) => {
     }
 });
 
+// 输入框聚焦期间降层，让 macOS 输入法候选框/原生日期选择器浮到面板上方
+ipcMain.on('todo-sidebar:typing', (_event, active) => {
+    setSidebarTypingActive(active);
+});
+
 // —— 提醒链路 ——
 ipcMain.on('todo-reminder:show', (_event, payload) => {
     const data =
@@ -367,8 +493,12 @@ ipcMain.on('todo-reminder:show', (_event, payload) => {
 ipcMain.on('todo-reminder:ready', () => {
     // 页面脚本能发出 ready 就说明渲染层已就绪，直接补发；此时 isLoading 仍为 true
     // （脚本执行早于 load 完成），走 showReminderWindow 的默认判断会把补发吞掉，
-    // 提醒窗因此永远空白
-    if (lastReminderPayload) showReminderWindow(lastReminderPayload, { forceSend: true });
+    // 提醒窗因此永远空白。forceSend + recreate:false：复用刚创建的窗口，等首帧尺寸回传后再显示
+    if (lastReminderPayload) showReminderWindow(lastReminderPayload, { forceSend: true, recreate: false });
+});
+
+ipcMain.on('todo-reminder:resize', (_event, height) => {
+    resizeReminderWindow(height);
 });
 
 ipcMain.on('todo-reminder:empty', () => {
@@ -382,6 +512,10 @@ ipcMain.on('todo-reminder:dismiss', (_event, id) => {
     if (reminderWindow && !reminderWindow.isDestroyed()) {
         reminderWindow.webContents.send('todo-reminder:dismissed', id);
     }
+});
+
+ipcMain.on('todo-reminder:complete', (_event, id) => {
+    sendToMainWindow('todo-reminder:complete', id);
 });
 
 // —— 屏幕枚举（设置页「目标屏幕」与贴边布局使用）——
@@ -541,6 +675,35 @@ ipcMain.handle('host:export-file', async (_event, { fileName, content } = {}) =>
         return { ok: true, path: filePath, bytes: stats.size };
     } catch (error) {
         console.error('Failed to export file:', error);
+        return { ok: false, error: String((error && error.message) || error) };
+    }
+});
+
+// 导入数据：系统级独立选择框 + 主进程读文件。
+// 不用渲染层 <input type=file>：macOS 上文件选择框会以 sheet 形式挂在无边框停靠窗口上，
+// 面板贴屏幕边缘时 sheet 容易被锚到屏幕外且不可拖动；主进程对话框不依赖窗口坐标系。
+ipcMain.handle('host:import-file', async () => {
+    try {
+        const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+            title: '选择待办数据文件',
+            properties: ['openFile'],
+            filters: [
+                { name: 'JSON 数据文件', extensions: ['json'] },
+                { name: '所有文件', extensions: ['*'] }
+            ]
+        });
+        if (canceled || !Array.isArray(filePaths) || filePaths.length === 0) return { canceled: true };
+        const filePath = filePaths[0];
+        const stats = fs.statSync(filePath);
+        if (!stats.isFile()) return { ok: false, message: '所选路径不是文件' };
+        if (stats.size > IMPORT_FILE_MAX_BYTES) {
+            return { ok: false, message: '文件过大，请确认选择的是待办数据文件' };
+        }
+        const content = fs.readFileSync(filePath, 'utf8');
+        if (!content.trim()) return { ok: false, message: '文件内容为空' };
+        return { ok: true, content, fileName: path.basename(filePath) };
+    } catch (error) {
+        console.error('Failed to import file:', error);
         return { ok: false, error: String((error && error.message) || error) };
     }
 });

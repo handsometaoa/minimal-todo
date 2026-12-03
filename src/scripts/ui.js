@@ -160,7 +160,7 @@ export function renderActiveTodos() {
             return `
         <article class="todo-item${state.ui.editingTodoId === todo.id ? ' is-editing' : ''}" data-todo-id="${todo.id}" data-todo-index="${index}">
             <button class="todo-handle" type="button" data-sort-handle="${todo.id}" aria-label="拖动排序" title="拖动排序">
-                <span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span><span></span>
             </button>
             <button class="todo-checkbox" type="button" data-action="complete" data-todo-id="${todo.id}" aria-label="完成待办">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"></polyline></svg>

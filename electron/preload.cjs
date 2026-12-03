@@ -28,7 +28,13 @@ function isReminderMode() {
 }
 
 // 提醒窗页面允许回传的通道
-const REMINDER_SEND_CHANNELS = ['todo-reminder:ready', 'todo-reminder:empty', 'todo-reminder:dismiss'];
+const REMINDER_SEND_CHANNELS = [
+    'todo-reminder:ready',
+    'todo-reminder:empty',
+    'todo-reminder:dismiss',
+    'todo-reminder:complete',
+    'todo-reminder:resize'
+];
 
 // 本地数据库通道（主进程 SQLite，见 electron/database.cjs），全部 invoke 异步契约
 const DB_HANDLERS = {
@@ -54,7 +60,7 @@ const dbBridge = Object.fromEntries(
 // 页面级提醒事件的回调注册表。contextIsolation 下 preload 的 window.dispatchEvent
 // 只作用于隔离世界，主世界页面收不到事件也读不到 detail（实测到期提醒因此永远空列表），
 // 必须经 contextBridge 回调跨世界投递。
-const reminderListeners = { data: [], dismissed: [], dismiss: [], empty: [] };
+const reminderListeners = { data: [], dismissed: [], dismiss: [], complete: [], empty: [] };
 function dispatchReminderEvent(name, detail) {
     reminderListeners[name].forEach((callback) => {
         try {
@@ -125,6 +131,18 @@ const sidebarHost = {
         return ipcRenderer.invoke('host:export-file', { fileName, content });
     },
 
+    // 导入 JSON：主进程系统选择框 + 读文件（避开 macOS 上 sheet 式选择框的锚定问题）
+    async pickImportFile() {
+        return ipcRenderer.invoke('host:import-file');
+    },
+
+    // 输入框聚焦期间把窗口置顶层降为 floating，让 macOS 输入法候选框可见；
+    // 失焦后主进程恢复 screen-saver
+    setTypingActive(active) {
+        ipcRenderer.send('todo-sidebar:typing', Boolean(active));
+        return true;
+    },
+
     // 屏幕枚举：设置页「目标屏幕」与贴边布局使用（同步契约）
     getDisplays() {
         return ipcRenderer.sendSync('host:get-displays');
@@ -172,6 +190,9 @@ if (isReminderMode()) {
 if (isDesktopMode() || isSidebarMode()) {
     ipcRenderer.on('todo-reminder:dismiss', (_event, id) => {
         dispatchReminderEvent('dismiss', id ?? null);
+    });
+    ipcRenderer.on('todo-reminder:complete', (_event, id) => {
+        dispatchReminderEvent('complete', id ?? null);
     });
     ipcRenderer.on('todo-reminder:empty', () => {
         dispatchReminderEvent('empty', null);
