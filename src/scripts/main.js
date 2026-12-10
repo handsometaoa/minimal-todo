@@ -543,7 +543,7 @@ export function bindEvents() {
         setAutoLaunch(!elements.autoLaunchToggle.classList.contains('is-on'));
     });
 
-    // 重新观看首次引导：清除标记并重载页面
+    // 重新观看首次引导：清除完成标记并原地重播（不刷新页面）
     elements.replayOnboardingButton?.addEventListener('click', () => {
         replayOnboarding();
     });

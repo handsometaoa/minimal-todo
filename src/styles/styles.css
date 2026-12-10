@@ -2591,45 +2591,81 @@ body[data-mode='desktop'] .settings-card--dock {
     outline: none;
 }
 
-/* ===== 首次启动引导（全面板毛玻璃视图，与设置页同构） ===== */
+/* ===== 首次启动引导：聚光灯式功能指引 ===== */
 .onboarding {
-    position: absolute;
+    position: fixed;
     inset: 0;
-    z-index: 60;
-    display: flex;
-    flex-direction: column;
-    border-radius: var(--radius-panel);
-    overflow: hidden;
+    z-index: 200;
 }
 
 .onboarding[hidden] {
     display: none;
 }
 
-.onboarding__backdrop {
+/* 只压暗面板区域：尺寸由 JS 按 .todo-panel 计算，圆角与面板保持一致 */
+.onboarding__dim {
     position: absolute;
-    inset: 0;
-    background: var(--scrim);
-    backdrop-filter: blur(18px) saturate(1.15);
-    opacity: 0;
-    transition: opacity 320ms ease;
+    border-radius: var(--radius-panel);
+    overflow: hidden;
+    pointer-events: none;
+    transition: background-color 200ms ease;
 }
 
-.onboarding.is-open .onboarding__backdrop {
-    opacity: 1;
+/* 居中步骤没有高亮目标，整块面板压暗 */
+.onboarding__dim.is-full {
+    background: var(--scrim-strong);
+}
+
+.onboarding__spotlight {
+    position: absolute;
+    border-radius: 14px;
+    border: 1.5px solid var(--brand-primary);
+    box-shadow:
+        0 0 0 9999px var(--scrim-strong),
+        0 0 0 4px var(--brand-soft-alpha);
+    animation: onboarding-pulse 2.6s ease-in-out infinite;
+}
+
+.onboarding__spotlight[hidden] {
+    display: none;
+}
+
+/* 首帧不启用位置过渡，避免从默认位置滑入 */
+.onboarding.is-ready .onboarding__dim,
+.onboarding.is-ready .onboarding__spotlight {
+    transition:
+        left 260ms cubic-bezier(0.4, 0, 0.2, 1),
+        top 260ms cubic-bezier(0.4, 0, 0.2, 1),
+        width 260ms cubic-bezier(0.4, 0, 0.2, 1),
+        height 260ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .onboarding__card {
-    position: relative;
-    flex: 1;
+    position: absolute;
+    z-index: 2;
+    width: 300px;
+    max-width: calc(100vw - 24px);
+    padding: 14px 16px 12px;
+    border-radius: 16px;
+    border: 1px solid var(--color-border-default);
+    background: var(--color-bg-raised);
+    box-shadow: var(--shadow-float);
     display: flex;
     flex-direction: column;
-    padding: 34px 30px 24px;
+    gap: 6px;
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(6px);
     transition:
-        opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
-        transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+        opacity 180ms ease,
+        transform 180ms ease;
+}
+
+.onboarding.is-ready .onboarding__card {
+    transition:
+        opacity 180ms ease,
+        transform 180ms ease,
+        left 260ms cubic-bezier(0.4, 0, 0.2, 1),
+        top 260ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .onboarding.is-open .onboarding__card {
@@ -2637,75 +2673,115 @@ body[data-mode='desktop'] .settings-card--dock {
     transform: none;
 }
 
-/* 卡片顶部的品牌色渐变线 */
-.onboarding__card::before {
+/* 指向高亮控件的小箭头 */
+.onboarding__card::after {
     content: '';
     position: absolute;
-    top: 0;
-    left: 26px;
-    right: 26px;
-    height: 3px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--brand-primary), var(--brand-secondary));
+    display: none;
+    width: 12px;
+    height: 12px;
+    background: var(--color-bg-raised);
+    border: 1px solid var(--color-border-default);
+    transform: rotate(45deg);
 }
 
-.onboarding__step {
-    flex: 1;
+.onboarding__card[data-placement='bottom']::after {
+    display: block;
+    top: -7px;
+    left: var(--arrow-x, 50%);
+    margin-left: -6px;
+    border-right: 0;
+    border-bottom: 0;
+}
+
+.onboarding__card[data-placement='top']::after {
+    display: block;
+    bottom: -7px;
+    left: var(--arrow-x, 50%);
+    margin-left: -6px;
+    border-left: 0;
+    border-top: 0;
+}
+
+.onboarding__head {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    width: 100%;
-    text-align: center;
-}
-
-.onboarding__icon {
-    width: 88px;
-    height: 88px;
-    border-radius: 28px;
-    display: grid;
-    place-items: center;
-    color: var(--brand-ink);
-    background: var(--brand-soft);
-    box-shadow: inset 0 0 0 1px var(--brand-soft-strong);
-}
-
-.onboarding__icon svg {
-    width: 42px;
-    height: 42px;
+    gap: 8px;
+    min-height: 24px;
 }
 
 .onboarding__eyebrow {
-    margin-top: 26px;
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.22em;
+    font-weight: 600;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--brand-ink);
 }
 
-.onboarding__title {
-    margin-top: 8px;
-    font-size: 23px;
-    font-weight: 700;
+.onboarding__progress {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+    font-variant-numeric: tabular-nums;
+}
+
+.onboarding__close {
+    width: 24px;
+    height: 24px;
+    margin-right: -4px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-text-tertiary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+        background var(--transition),
+        color var(--transition);
+}
+
+.onboarding__close svg {
+    width: 14px;
+    height: 14px;
+}
+
+.onboarding__close:hover {
+    background: var(--color-fill-subtle);
     color: var(--color-text-primary);
-    letter-spacing: 0.01em;
+}
+
+.onboarding__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    letter-spacing: -0.01em;
 }
 
 .onboarding__text {
-    margin-top: 12px;
-    max-width: 330px;
-    font-size: 13.5px;
-    line-height: 1.8;
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.65;
     color: var(--color-text-secondary);
+}
+
+.onboarding__footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
 }
 
 .onboarding__dots {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 7px;
-    margin-bottom: 18px;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
 }
 
 .onboarding__dot {
@@ -2714,8 +2790,8 @@ body[data-mode='desktop'] .settings-card--dock {
     border-radius: 999px;
     background: var(--color-border-strong);
     transition:
-        width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-        background 240ms ease;
+        width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        background 220ms ease;
 }
 
 .onboarding__dot.is-done {
@@ -2723,76 +2799,101 @@ body[data-mode='desktop'] .settings-card--dock {
 }
 
 .onboarding__dot.is-active {
-    width: 20px;
+    width: 18px;
     background: var(--brand-primary);
 }
 
 .onboarding__actions {
     display: flex;
-    flex-direction: column-reverse;
-    gap: 10px;
-    width: 100%;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
 }
 
 .onboarding__skip {
-    border: none;
-    background: none;
-    padding: 6px;
-    border-radius: 10px;
-    font-size: 12.5px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
     color: var(--color-text-tertiary);
+    font-size: 12px;
     cursor: pointer;
-    text-align: center;
-    transition:
-        color var(--transition),
-        background var(--transition);
 }
 
 .onboarding__skip:hover {
     color: var(--color-text-secondary);
-    background: var(--color-bg-surface);
+    background: var(--color-fill-subtle);
+}
+
+.onboarding__back {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid var(--color-border-default);
+    background: var(--color-fill-subtle);
+    color: var(--color-text-secondary);
+    font-size: 12.5px;
+    cursor: pointer;
+    transition:
+        background var(--transition),
+        border-color var(--transition);
+}
+
+.onboarding__back:hover {
+    background: var(--color-fill-strong);
+    border-color: var(--color-border-strong);
 }
 
 .onboarding__primary {
-    width: 100%;
-    height: 44px;
-    border: none;
-    border-radius: 13px;
+    height: 30px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9px;
     background: var(--brand-primary);
     color: var(--brand-on);
-    font-size: 14px;
+    font-size: 12.5px;
     font-weight: 600;
-    letter-spacing: 0.02em;
     cursor: pointer;
     box-shadow: var(--shadow-brand);
     transition:
-        transform var(--transition),
-        filter var(--transition),
-        box-shadow var(--transition);
+        background var(--transition),
+        box-shadow var(--transition),
+        transform var(--transition);
 }
 
 .onboarding__primary:hover {
-    filter: brightness(1.08);
-    box-shadow: var(--shadow-brand-strong);
+    background: var(--brand-hover);
+    transform: translateY(-1px);
 }
 
 .onboarding__primary:active {
-    filter: brightness(0.96);
+    transform: none;
+}
+
+/* 焦点环留出一圈卡片底色，避免和主按钮自带底色叠成"双边框" */
+.onboarding button:focus-visible {
+    outline: none;
+    box-shadow:
+        0 0 0 2px var(--color-bg-raised),
+        0 0 0 4px var(--brand-primary);
+}
+
+.onboarding__primary:focus-visible {
+    box-shadow:
+        0 0 0 2px var(--color-bg-raised),
+        0 0 0 4px var(--brand-primary),
+        var(--shadow-brand);
 }
 
 /* 步骤切换入场动画 */
 .onboarding.is-open .is-entering {
-    animation: onboarding-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: onboarding-step-in 220ms ease both;
 }
 
-.onboarding.is-open .onboarding__icon.is-entering {
-    animation-name: onboarding-pop;
-}
-
-@keyframes onboarding-enter {
+@keyframes onboarding-step-in {
     from {
         opacity: 0;
-        transform: translateY(6px);
+        transform: translateY(4px);
     }
     to {
         opacity: 1;
@@ -2800,14 +2901,29 @@ body[data-mode='desktop'] .settings-card--dock {
     }
 }
 
-@keyframes onboarding-pop {
-    from {
-        opacity: 0;
-        transform: scale(0.82);
+@keyframes onboarding-pulse {
+    0%,
+    100% {
+        border-color: var(--brand-primary);
     }
-    to {
-        opacity: 1;
-        transform: none;
+    50% {
+        border-color: var(--brand-secondary);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .onboarding.is-ready .onboarding__dim,
+    .onboarding.is-ready .onboarding__spotlight,
+    .onboarding.is-ready .onboarding__card {
+        transition: none;
+    }
+
+    .onboarding__spotlight {
+        animation: none;
+    }
+
+    .onboarding.is-open .is-entering {
+        animation: none;
     }
 }
 

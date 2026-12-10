@@ -274,7 +274,7 @@
                                         <div class="settings-row__text">
                                             <span class="settings-label">首次使用引导</span>
                                             <span class="settings-row__desc"
-                                                >重新查看功能介绍（贴边常驻、到期提醒等）</span
+                                                >重新查看输入框、到期提醒与菜单的功能指引</span
                                             >
                                         </div>
                                         <button class="settings-link" id="replayOnboardingButton" type="button">
@@ -534,27 +534,6 @@
                             </div>
                         </div>
                     </div>
-                    <div class="onboarding" id="onboardingOverlay" hidden>
-                        <div class="onboarding__backdrop"></div>
-                        <section
-                            class="onboarding__card"
-                            role="dialog"
-                            aria-modal="true"
-                            aria-labelledby="onboardingTitle"
-                        >
-                            <div class="onboarding__step">
-                                <div class="onboarding__icon" id="onboardingIcon" aria-hidden="true"></div>
-                                <p class="onboarding__eyebrow" id="onboardingEyebrow"></p>
-                                <h2 class="onboarding__title" id="onboardingTitle"></h2>
-                                <p class="onboarding__text" id="onboardingText"></p>
-                            </div>
-                            <div class="onboarding__dots" id="onboardingDots" aria-hidden="true"></div>
-                            <div class="onboarding__actions">
-                                <button class="onboarding__skip" id="onboardingSkip" type="button">跳过引导</button>
-                                <button class="onboarding__primary" id="onboardingNext" type="button">下一步</button>
-                            </div>
-                        </section>
-                    </div>
                     <div class="confirm-dialog" id="confirmDialog" hidden>
                         <div class="confirm-dialog__backdrop" id="confirmDialogBackdrop"></div>
                         <div
@@ -651,6 +630,47 @@
                     </div>
                 </aside>
             </div>
+        </div>
+
+        <!-- 首次引导：聚光灯式功能指引。放在面板之外，避免被 panel 的 transform/overflow 裁剪 -->
+        <div class="onboarding" id="onboardingOverlay" hidden>
+            <div class="onboarding__dim" id="onboardingDim" aria-hidden="true">
+                <div class="onboarding__spotlight" id="onboardingSpotlight"></div>
+            </div>
+            <section
+                class="onboarding__card"
+                id="onboardingCard"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="onboardingTitle"
+                aria-describedby="onboardingText"
+            >
+                <div class="onboarding__head">
+                    <span class="onboarding__eyebrow" id="onboardingEyebrow"></span>
+                    <span class="onboarding__progress" id="onboardingProgress"></span>
+                    <button class="onboarding__close" id="onboardingSkip" type="button" aria-label="跳过引导">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M6 6l12 12M18 6L6 18"></path>
+                        </svg>
+                    </button>
+                </div>
+                <h2 class="onboarding__title" id="onboardingTitle"></h2>
+                <p class="onboarding__text" id="onboardingText"></p>
+                <div class="onboarding__footer">
+                    <div class="onboarding__dots" id="onboardingDots" aria-hidden="true"></div>
+                    <div class="onboarding__actions">
+                        <button class="onboarding__skip" id="onboardingSkipText" type="button">跳过引导</button>
+                        <button class="onboarding__back" id="onboardingBack" type="button">上一步</button>
+                        <button class="onboarding__primary" id="onboardingNext" type="button">下一步</button>
+                    </div>
+                </div>
+            </section>
         </div>
 
         <div class="toast-container" id="toastContainer" aria-live="assertive"></div>
