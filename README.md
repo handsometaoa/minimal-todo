@@ -40,12 +40,6 @@
   <img src="docs/images/reminder-dark.png" width="380" alt="到期提醒弹窗（深色）" />
 </p>
 
-**首次启动引导** —— 聚光灯逐步高亮输入框、到期按钮、筛选栏与「更多」菜单：
-
-<p align="center">
-  <img src="docs/images/onboarding.png" width="320" alt="首次启动引导" />
-</p>
-
 **贴边条常驻** —— 36px 透明贴边条停靠屏幕右缘，失焦自动收回，不占用桌面空间：
 
 <p align="center">
