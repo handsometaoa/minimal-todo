@@ -14,4 +14,6 @@ node_modules/
 
 # 打包产物
 dist/
-/docs/
+
+# 仅忽略未跟踪的宣传物料，docs/images 与文档需要纳入版本库
+/docs/promo/

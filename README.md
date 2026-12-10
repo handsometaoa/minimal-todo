@@ -24,16 +24,32 @@
 
 ## 📸 应用预览
 
-**展开面板** —— 点击贴边条展开，添加待办、设置到期时间、按日期筛选：
+**浅色 / 深色模式** —— 点击贴边条展开面板，添加待办、设置到期时间、按日期筛选：
 
 <p align="center">
-  <img src="docs/images/panel.png" width="320" alt="极简待办展开面板" />
+  <img src="docs/images/panel-light.png" width="300" alt="浅色模式下的待办面板" />
+  &nbsp;&nbsp;
+  <img src="docs/images/panel-dark.png" width="300" alt="深色模式下的待办面板" />
+</p>
+
+**到期提醒** —— 到点弹出置顶不抢焦点的提醒窗，可逐条完成或关闭：
+
+<p align="center">
+  <img src="docs/images/reminder-light.png" width="380" alt="到期提醒弹窗（浅色）" />
+  &nbsp;&nbsp;
+  <img src="docs/images/reminder-dark.png" width="380" alt="到期提醒弹窗（深色）" />
+</p>
+
+**首次启动引导** —— 聚光灯逐步高亮输入框、到期按钮、筛选栏与「更多」菜单：
+
+<p align="center">
+  <img src="docs/images/onboarding.png" width="320" alt="首次启动引导" />
 </p>
 
 **贴边条常驻** —— 36px 透明贴边条停靠屏幕右缘，失焦自动收回，不占用桌面空间：
 
 <p align="center">
-  <img src="docs/images/edge-strip.png" width="720" alt="贴边条常驻屏幕右缘" />
+  <img src="docs/images/edge-strip.jpg" width="720" alt="贴边条常驻屏幕右缘" />
 </p>
 
 ## ✨ 功能特性
