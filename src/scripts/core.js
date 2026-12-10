@@ -68,6 +68,7 @@ export function filterTodosByDue(todos, todoFilter) {
 }
 export const THEME_MODES = ['preset', 'custom'];
 export const APPEARANCE_MODES = ['system', 'light', 'dark'];
+export const DEFAULT_PRESET_THEME_ID = 'violet';
 export const host = window.sidebarHost || null;
 
 // Electron 桌面客户端模式（sidebar.html?mode=desktop）
@@ -94,7 +95,7 @@ export const PRESET_THEMES = [
     {
         id: 'violet',
         label: '暮色紫',
-        colors: { primary: '#2f6df6', primaryBright: '#6ea8ff', secondary: '#22c7d6', accent: '#67e8b5' }
+        colors: { primary: '#2b5fe0', primaryBright: '#6e9cff', secondary: '#22c7d6', accent: '#67e8b5' }
     },
     {
         id: 'ember',
@@ -161,6 +162,38 @@ export function alphaColor(hex, alpha) {
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function channelLuminance(value) {
+    const v = value / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+}
+
+export function relativeLuminance(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
+}
+
+export function contrastRatio(hexA, hexB) {
+    const a = relativeLuminance(hexA);
+    const b = relativeLuminance(hexB);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+// 用户可自定义主色，无法保证天然达标：按 2% 步进向黑/白混合，直到达到目标对比度
+export function ensureContrast(hex, background, target = 4.5, toward = '#000000') {
+    if (contrastRatio(hex, background) >= target) return hex;
+    let current = hex;
+    for (let step = 1; step <= 50; step += 1) {
+        current = mixHex(hex, toward, step * 0.02);
+        if (contrastRatio(current, background) >= target) return current;
+    }
+    return current;
+}
+
+// 高对比标签色：白字或近黑字，取与主色对比度更高者
+export function readableOn(background, light = '#ffffff', dark = '#0b1220') {
+    return contrastRatio(light, background) >= contrastRatio(dark, background) ? light : dark;
+}
+
 export function getDefaultSidebarConfig() {
     const primaryDisplay = typeof host?.getPrimaryDisplay === 'function' ? host.getPrimaryDisplay() : null;
     return {
@@ -175,18 +208,23 @@ export function createDefaultData() {
 }
 
 export function createDefaultThemeSettings() {
+    const defaultPreset = getPresetTheme(DEFAULT_PRESET_THEME_ID);
     return {
         duePresets: { ...DEFAULT_DUE_PRESETS },
         appearanceMode: 'system',
         themeMode: 'preset',
-        presetThemeId: PRESET_THEMES[0].id,
-        customPrimary: PRESET_THEMES[0].colors.primary,
-        customSecondary: PRESET_THEMES[0].colors.secondary
+        presetThemeId: defaultPreset.id,
+        customPrimary: defaultPreset.colors.primary,
+        customSecondary: defaultPreset.colors.secondary
     };
 }
 
 export function getPresetTheme(themeId) {
-    return PRESET_THEMES.find((theme) => theme.id === themeId) || PRESET_THEMES[0];
+    return (
+        PRESET_THEMES.find((theme) => theme.id === themeId) ||
+        PRESET_THEMES.find((theme) => theme.id === DEFAULT_PRESET_THEME_ID) ||
+        PRESET_THEMES[0]
+    );
 }
 
 export function normalizeThemeSettings(settings) {
@@ -473,7 +511,6 @@ export const elements = {
     customPrimaryText: document.getElementById('customPrimaryText'),
     customSecondaryInput: document.getElementById('customSecondaryInput'),
     customSecondaryText: document.getElementById('customSecondaryText'),
-    themeSettingsHint: document.getElementById('themeSettingsHint'),
     themePreview: document.getElementById('themePreview'),
     importDataButton: document.getElementById('importDataButton'),
     importDataInput: document.getElementById('importDataInput'),
@@ -636,22 +673,49 @@ export function applyStoredData(storedData, { dock } = {}) {
     state.ui.pendingReminders = [];
 }
 
+export function buildRuntimeTheme(settings) {
+    const colors = buildThemeColors(settings);
+    const appearance = resolveAppearanceMode(settings);
+    const isDark = appearance === 'dark';
+    // 深色模式沿用同一色相，但提亮一档：preset 的 primaryBright 就是为此准备的
+    const primary = isDark ? colors.primaryBright : colors.primary;
+    const backdrop = isDark ? '#101319' : '#FFFFFF';
+    const soft = isDark ? mixHex(primary, backdrop, 0.8) : mixHex(primary, backdrop, 0.9);
+    const softStrong = isDark ? mixHex(primary, backdrop, 0.64) : mixHex(primary, backdrop, 0.82);
+    return {
+        appearance,
+        primary,
+        primaryBright: colors.primaryBright,
+        primaryHover: isDark ? mixHex(primary, '#FFFFFF', 0.16) : mixHex(primary, '#000000', 0.16),
+        primaryOn: readableOn(primary),
+        // 主色文字落在浅色/深色 soft 底上，必须自行保证 4.5:1
+        primaryInk: ensureContrast(primary, soft, 4.5, isDark ? '#FFFFFF' : '#000000'),
+        primarySoft: soft,
+        primarySoftStrong: softStrong,
+        secondary: colors.secondary,
+        accent: colors.accent,
+        surface: isDark ? '#1F242D' : '#FFFFFF',
+        backdrop
+    };
+}
+
 export function applyThemeSettings(settings) {
     state.data.settings = normalizeThemeSettings(settings);
-    const colors = buildThemeColors(state.data.settings);
-    const appearance = resolveAppearanceMode(state.data.settings);
+    const runtime = buildRuntimeTheme(state.data.settings);
+    const isDark = runtime.appearance === 'dark';
     elements.root.dataset.appearanceMode = state.data.settings.appearanceMode;
-    elements.root.dataset.appearance = appearance;
-    elements.root.style.setProperty('--primary', colors.primary);
-    elements.root.style.setProperty('--primary-bright', colors.primaryBright);
-    elements.root.style.setProperty('--secondary', colors.secondary);
-    elements.root.style.setProperty('--accent', colors.accent);
-    elements.root.style.setProperty('--primary-soft', alphaColor(colors.primary, 0.18));
-    elements.root.style.setProperty('--primary-strong', alphaColor(colors.primary, 0.45));
-    elements.root.style.setProperty('--secondary-soft', alphaColor(colors.secondary, 0.18));
-    elements.root.style.setProperty('--secondary-strong', alphaColor(colors.secondary, 0.45));
-    elements.root.style.setProperty('--accent-soft', alphaColor(colors.accent, 0.18));
-    elements.root.style.setProperty('--accent-strong', alphaColor(colors.accent, 0.36));
+    elements.root.dataset.appearance = runtime.appearance;
+    elements.root.style.setProperty('--primary', runtime.primary);
+    elements.root.style.setProperty('--primary-hover', runtime.primaryHover);
+    elements.root.style.setProperty('--primary-on', runtime.primaryOn);
+    elements.root.style.setProperty('--primary-ink', runtime.primaryInk);
+    elements.root.style.setProperty('--primary-soft-bg', runtime.primarySoft);
+    elements.root.style.setProperty('--primary-soft-strong', runtime.primarySoftStrong);
+    elements.root.style.setProperty('--secondary', runtime.secondary);
+    elements.root.style.setProperty('--accent', runtime.accent);
+    elements.root.style.setProperty('--primary-soft', alphaColor(runtime.primary, isDark ? 0.2 : 0.14));
+    elements.root.style.setProperty('--secondary-soft', alphaColor(runtime.secondary, isDark ? 0.2 : 0.14));
+    return runtime;
 }
 
 export function persistThemeSettings(nextSettings) {

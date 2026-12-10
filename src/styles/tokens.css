@@ -1,0 +1,232 @@
+/*
+ * Minimal Todo — UI color system
+ *
+ * Source of truth: src/styles/palette.json (checked with the ui-color-system
+ * contrast script). Roles only: literal colors live here, not in component CSS.
+ *
+ * Light is canonical; dark is the same role map re-decided against dark
+ * surfaces. Surfaces get lighter with elevation in dark mode:
+ * bg.base < bg.surface < bg.raised (by luminance).
+ */
+
+:root {
+    color-scheme: light;
+
+    /* Surfaces, back to front */
+    --color-bg-base: #eff2f7;
+    --color-bg-surface: #f7f9fc;
+    --color-bg-raised: #ffffff;
+    --color-bg-sunken: #e7ebf2;
+
+    /* Inset / interactive fills */
+    --color-fill-subtle: #edf1f6;
+    --color-fill-strong: #e3e9f1;
+
+    /* Lines */
+    --color-border-default: #d3dbe5;
+    --color-border-strong: #bfc9d7;
+
+    /* Text — four levels, the fourth is disabled-only */
+    --color-text-primary: #1f242a;
+    --color-text-secondary: #4f5c6e;
+    --color-text-tertiary: #5f6c7f;
+    --color-text-disabled: #9aa5b4;
+
+    /* Brand — one primary; soft/ink are for tinted surfaces and text on them */
+    --color-brand-primary: #2b5fe0;
+    --color-brand-hover: #1f4fc4;
+    --color-brand-on: #ffffff;
+    --color-brand-ink: #1f4fc4;
+    --color-brand-soft: #e8efff;
+    --color-brand-soft-strong: #d7e2fd;
+
+    /* Functional — meaning only */
+    --color-success: #137336;
+    --color-success-soft: #e7f6ec;
+    --color-warning: #b45309;
+    --color-warning-soft: #fff4e5;
+    --color-danger: #c81e1e;
+    --color-danger-soft: #feeceb;
+    --color-danger-fill: #c81e1e;
+    --color-danger-fill-hover: #a81818;
+    --color-danger-on: #ffffff;
+    --color-info: #0e7490;
+    --color-info-soft: #e6f6fa;
+
+    /* Membership gold — a quiet functional accent, never a second brand */
+    --color-gold: #8a5a0b;
+    --color-gold-soft: #fbf0d8;
+    --color-gold-border: #e2c98f;
+    --color-gold-bright: #f1c75b;
+    --color-gold-strong: #d9a63d;
+    --color-gold-on: #302204;
+
+    /* Runtime brand layer — JS overrides these from the user's theme choice.
+       Everything else in the UI consumes --brand-* so custom themes keep working. */
+    --brand-primary: var(--primary, var(--color-brand-primary));
+    --brand-hover: var(--primary-hover, var(--color-brand-hover));
+    --brand-on: var(--primary-on, var(--color-brand-on));
+    --brand-ink: var(--primary-ink, var(--color-brand-ink));
+    --brand-soft: var(--primary-soft-bg, var(--color-brand-soft));
+    --brand-soft-strong: var(--primary-soft-strong, var(--color-brand-soft-strong));
+    --brand-soft-alpha: var(--primary-soft, color-mix(in srgb, var(--brand-primary) 16%, transparent));
+    --brand-strong-alpha: var(--primary-strong, color-mix(in srgb, var(--brand-primary) 42%, transparent));
+
+    /* Decorative companion colors — low-opacity glows only, never text or semantics */
+    --brand-secondary: var(--secondary, #22c7d6);
+    --brand-accent: var(--accent, #67e8b5);
+    --brand-secondary-alpha: var(--secondary-soft, color-mix(in srgb, var(--brand-secondary) 16%, transparent));
+
+    /* Elevation and materials */
+    --shadow-panel: 0 24px 54px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --shadow-float: 0 18px 36px rgba(15, 23, 42, 0.14);
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-brand: 0 8px 18px var(--brand-soft-alpha);
+    --shadow-brand-strong: 0 10px 22px var(--brand-strong-alpha);
+    --shadow-gold: 0 8px 20px color-mix(in srgb, var(--color-gold-strong) 24%, transparent);
+    --shadow-danger: 0 10px 22px color-mix(in srgb, var(--color-danger-fill) 24%, transparent);
+    --scrim: rgba(15, 23, 42, 0.28);
+
+    /* One chevron glyph for every select; stroke follows text.tertiary */
+    --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235F6C7F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+
+    /* Decorative panel atmosphere — quiet in light, slightly stronger in dark */
+    --panel-glow-opacity: 0.55;
+    --panel-noise-opacity: 0.035;
+
+    /* Edge tab count badge — theme gradient, white digits in both modes.
+       Dark keeps white text by darkening the brand hue instead of flipping the text color. */
+    --strip-badge-gradient: linear-gradient(165deg, var(--brand-primary) 0%, var(--brand-hover) 100%);
+    --strip-badge-on: #ffffff;
+}
+
+[data-appearance='dark'] {
+    color-scheme: dark;
+
+    --color-bg-base: #101319;
+    --color-bg-surface: #171b22;
+    --color-bg-raised: #1f242d;
+    --color-bg-sunken: #0b0e13;
+
+    --color-fill-subtle: #242b35;
+    --color-fill-strong: #2c3540;
+
+    --color-border-default: #2a323d;
+    --color-border-strong: #3c4653;
+
+    --color-text-primary: #e8ecf2;
+    --color-text-secondary: #a5afbd;
+    --color-text-tertiary: #8a95a5;
+    --color-text-disabled: #5a6472;
+
+    --color-brand-primary: #6e9cff;
+    --color-brand-hover: #8cb3ff;
+    --color-brand-on: #0b1220;
+    --color-brand-ink: #a9c7ff;
+    --color-brand-soft: #1a2a48;
+    --color-brand-soft-strong: #243a63;
+
+    --color-success: #4ade80;
+    --color-success-soft: #12301f;
+    --color-warning: #fbbf24;
+    --color-warning-soft: #33240d;
+    --color-danger: #ff7b72;
+    --color-danger-soft: #3a1512;
+    --color-danger-fill: #b42318;
+    --color-danger-fill-hover: #d33a2c;
+    --color-danger-on: #ffffff;
+    --color-info: #67e8f9;
+    --color-info-soft: #0e2b33;
+
+    --color-gold: #f3ce7a;
+    --color-gold-soft: #3a2b0c;
+    --color-gold-border: #5a4718;
+    --color-gold-bright: #f1c75b;
+    --color-gold-strong: #d9a63d;
+    --color-gold-on: #302204;
+
+    /* Dark elevation is carried by lighter surfaces and hairlines, not shadows */
+    --shadow-panel: 0 24px 56px rgba(0, 0, 0, 0.55);
+    --shadow-float: 0 18px 40px rgba(0, 0, 0, 0.48);
+    --shadow-card: none;
+    --shadow-brand: none;
+    --shadow-brand-strong: none;
+    --shadow-gold: none;
+    --shadow-danger: none;
+    --scrim: rgba(0, 0, 0, 0.55);
+
+    --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238A95A5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+
+    --panel-glow-opacity: 0.9;
+    --panel-noise-opacity: 0.05;
+
+    /* Same hue, deepened so white digits keep ≈6:1 on the theme color */
+    --strip-badge-gradient: linear-gradient(
+        165deg,
+        color-mix(in srgb, var(--brand-primary) 58%, #0b1220) 0%,
+        color-mix(in srgb, var(--brand-hover) 48%, #0b1220) 100%
+    );
+}
+
+/* System-preference fallback for the first paint, before JS sets data-appearance */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-appearance='light']):not([data-appearance='dark']) {
+        color-scheme: dark;
+
+        --color-bg-base: #101319;
+        --color-bg-surface: #171b22;
+        --color-bg-raised: #1f242d;
+        --color-bg-sunken: #0b0e13;
+
+        --color-fill-subtle: #242b35;
+        --color-fill-strong: #2c3540;
+
+        --color-border-default: #2a323d;
+        --color-border-strong: #3c4653;
+
+        --color-text-primary: #e8ecf2;
+        --color-text-secondary: #a5afbd;
+        --color-text-tertiary: #8a95a5;
+        --color-text-disabled: #5a6472;
+
+        --color-brand-primary: #6e9cff;
+        --color-brand-hover: #8cb3ff;
+        --color-brand-on: #0b1220;
+        --color-brand-ink: #a9c7ff;
+        --color-brand-soft: #1a2a48;
+        --color-brand-soft-strong: #243a63;
+
+        --color-success: #4ade80;
+        --color-success-soft: #12301f;
+        --color-warning: #fbbf24;
+        --color-warning-soft: #33240d;
+        --color-danger: #ff7b72;
+        --color-danger-soft: #3a1512;
+        --color-danger-fill: #b42318;
+        --color-danger-fill-hover: #d33a2c;
+        --color-danger-on: #ffffff;
+        --color-info: #67e8f9;
+        --color-info-soft: #0e2b33;
+
+        --color-gold: #f3ce7a;
+        --color-gold-soft: #3a2b0c;
+        --color-gold-border: #5a4718;
+        --color-gold-bright: #f1c75b;
+        --color-gold-strong: #d9a63d;
+        --color-gold-on: #302204;
+
+        --shadow-panel: 0 24px 56px rgba(0, 0, 0, 0.55);
+        --shadow-float: 0 18px 40px rgba(0, 0, 0, 0.48);
+        --shadow-card: none;
+        --shadow-brand: none;
+        --shadow-brand-strong: none;
+        --shadow-gold: none;
+        --shadow-danger: none;
+        --scrim: rgba(0, 0, 0, 0.55);
+
+        --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238A95A5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+
+        --panel-glow-opacity: 0.9;
+        --panel-noise-opacity: 0.05;
+    }
+}

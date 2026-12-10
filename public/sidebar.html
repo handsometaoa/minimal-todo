@@ -5,6 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>极简待办 TODO</title>
         <link rel="icon" type="image/png" href="logo.png" />
+        <link rel="stylesheet" href="../src/styles/tokens.css" />
         <link rel="stylesheet" href="../src/styles/styles.css" />
     </head>
     <body>
@@ -183,8 +184,8 @@
                                         ></path>
                                         <defs>
                                             <linearGradient id="activeEmptyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                                <stop offset="0%" stop-color="#6366f1"></stop>
-                                                <stop offset="100%" stop-color="#f472b6"></stop>
+                                                <stop offset="0%" style="stop-color: var(--brand-primary)"></stop>
+                                                <stop offset="100%" style="stop-color: var(--brand-secondary)"></stop>
                                             </linearGradient>
                                         </defs>
                                     </svg>
@@ -324,10 +325,6 @@
                                             <input type="time" class="settings-input" data-due-slot-time="3" />
                                         </div>
                                     </div>
-                                    <p class="settings-hint" id="duePresetHint">
-                                        这 4
-                                        行就是输入框下方的快捷选项：左边下拉选天数，右边自行填写提醒时间，修改后立即生效。
-                                    </p>
                                 </div>
 
                                 <div class="settings-card">
@@ -428,7 +425,6 @@
                                         <span class="theme-preview__swatch theme-preview__swatch--secondary"></span>
                                         <span class="theme-preview__swatch theme-preview__swatch--accent"></span>
                                     </div>
-                                    <p class="settings-hint" id="themeSettingsHint">修改后立即生效</p>
                                 </div>
 
                                 <div class="settings-card">
@@ -446,15 +442,13 @@
                                         </button>
                                     </div>
                                     <input id="importDataInput" type="file" accept="application/json,.json" hidden />
-                                    <p>可清理 30 天以前的已完成历史记录，保持列表整洁</p>
                                     <button
                                         class="settings-action settings-action--danger"
                                         id="cleanupHistoryButton"
                                         type="button"
                                     >
-                                        清理过期历史
+                                        清理已完成超30天数据
                                     </button>
-                                    <p class="settings-hint">这个操作只会影响已完成历史记录，不会删除当前待办</p>
                                 </div>
                             </div>
                         </div>
@@ -570,26 +564,36 @@
                             aria-labelledby="confirmDialogTitle"
                             aria-describedby="confirmDialogDescription"
                         >
-                            <h3 class="confirm-dialog__title" id="confirmDialogTitle">
-                                &#30830;&#35748;&#28165;&#29702;&#21382;&#21490;&#25968;&#25454;
-                            </h3>
+                            <div class="confirm-dialog__heading">
+                                <span class="confirm-dialog__icon" aria-hidden="true">
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    >
+                                        <path d="M3 6h18"></path>
+                                        <path d="M8 6V4h8v2"></path>
+                                        <path d="M19 6l-1 14H6L5 6"></path>
+                                        <path d="M10 11v5M14 11v5"></path>
+                                    </svg>
+                                </span>
+                                <h3 class="confirm-dialog__title" id="confirmDialogTitle">清理已完成超30天数据</h3>
+                            </div>
                             <p class="confirm-dialog__text" id="confirmDialogDescription">
-                                &#30830;&#23450;&#21024;&#38500; 30
-                                &#22825;&#20197;&#21069;&#30340;&#21382;&#21490;&#25968;&#25454;&#21527;&#65311;
+                                这个操作只会影响已完成历史记录，不会删除当前待办。
                             </p>
-                            <p class="confirm-dialog__warning">
-                                &#21024;&#38500;&#21518;&#19981;&#21487;&#24674;&#22797;&#12290;
-                            </p>
+                            <p class="confirm-dialog__warning">30 天以前的已完成记录将被永久删除，不可恢复。</p>
                             <div class="confirm-dialog__actions">
-                                <button class="settings-action" id="confirmDialogCancel" type="button">
-                                    &#21462;&#28040;
-                                </button>
+                                <button class="settings-action" id="confirmDialogCancel" type="button">取消</button>
                                 <button
                                     class="settings-action settings-action--danger"
                                     id="confirmDialogConfirm"
                                     type="button"
                                 >
-                                    &#30830;&#35748;&#21024;&#38500;
+                                    确认清理
                                 </button>
                             </div>
                         </div>

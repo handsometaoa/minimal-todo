@@ -154,7 +154,7 @@ export function clearExpiredCompleted() {
 
     closeConfirmDialog();
     if (removedCount <= 0) {
-        showToast('没有可清理的过期历史', 'error');
+        showToast('没有 30 天以前的已完成记录', 'error');
         return;
     }
 
@@ -162,5 +162,5 @@ export function clearExpiredCompleted() {
     persist(getRepositories().clearExpiredCompleted(cutoff), '清理历史失败，请重试');
     state.data.completed = state.data.completed.filter((todo) => todo.completedAt && todo.completedAt >= cutoff);
     syncView();
-    showToast(`已清理 ${removedCount} 条过期历史`);
+    showToast(`已清理 ${removedCount} 条已完成记录`);
 }

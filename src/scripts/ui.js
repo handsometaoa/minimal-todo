@@ -564,7 +564,6 @@ export function renderThemeSettings() {
         !elements.customSecondaryText ||
         !elements.presetThemeField ||
         !elements.customThemeFields ||
-        !elements.themeSettingsHint ||
         !elements.themePreview
     ) {
         return;
@@ -597,16 +596,6 @@ export function renderThemeSettings() {
     elements.customPrimaryText.disabled = presetMode || !hasMembership;
     elements.customSecondaryInput.disabled = presetMode || !hasMembership;
     elements.customSecondaryText.disabled = presetMode || !hasMembership;
-    /*
-    elements.themeSettingsHint.textContent = presetMode
-        ? hasMembership ? '切换预设主题后立即生效' : '未开通 SVIP，当前无法使用界面设置权益。'
-        : hasMembership ? '修改主色和辅助色后立即生效' : '未开通 SVIP，当前无法使用界面设置权益。';
-    */
-    elements.themeSettingsHint.textContent = !hasMembership
-        ? '未开通 SVIP，当前无法使用界面设置权益。'
-        : presetMode
-          ? '明暗模式与预设主题修改后立即生效'
-          : '明暗模式与自定义颜色修改后立即生效';
     elements.themePreview.style.setProperty('--preview-primary', colors.primary);
     elements.themePreview.style.setProperty('--preview-secondary', colors.secondary);
     elements.themePreview.style.setProperty('--preview-accent', colors.accent);

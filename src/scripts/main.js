@@ -17,8 +17,7 @@ import {
     toDateInputValue,
     normalizePresetTimeText,
     getDuePresetSlots,
-    buildThemeColors,
-    resolveAppearanceMode,
+    buildRuntimeTheme,
     isDesktopMode
 } from './core.js';
 import { getRepositories } from './storage/index.js';
@@ -122,13 +121,14 @@ function openCustomSelectMenu(select) {
 
     const rect = select.getBoundingClientRect();
     const margin = 6;
-    const width = Math.round(rect.width);
-    menu.style.width = `${width}px`;
+    // 只设下限宽度，让菜单按选项文字撑开：窄触发器（快捷时间芯片）里的「下周一」不会只剩「下…」
+    menu.style.minWidth = `${Math.round(rect.width)}px`;
+    const menuWidth = Math.round(menu.offsetWidth);
     const menuHeight = menu.offsetHeight;
     const spaceBelow = window.innerHeight - rect.bottom - margin;
     const spaceAbove = rect.top - margin;
     const openUp = menuHeight > spaceBelow && spaceAbove > spaceBelow;
-    const left = Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - width - 8));
+    const left = Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - menuWidth - 8));
     menu.style.left = `${left}px`;
     menu.style.top = `${Math.round(openUp ? Math.max(8, rect.top - menuHeight - margin) : rect.bottom + margin)}px`;
 
@@ -735,12 +735,13 @@ export async function init() {
         // 剔除已完成/已删除的待办
         const activeIds = new Set(state.data.todos.map((todo) => todo.id));
         state.ui.pendingReminders = state.ui.pendingReminders.filter((item) => activeIds.has(item.id));
-        const colors = buildThemeColors(state.data.settings);
+        const theme = buildRuntimeTheme(state.data.settings);
         const delivered =
             host?.showDueReminders?.(state.ui.pendingReminders, {
-                appearance: resolveAppearanceMode(state.data.settings),
-                primary: colors.primary,
-                primaryBright: colors.primaryBright
+                appearance: theme.appearance,
+                primary: theme.primary,
+                primaryHover: theme.primaryHover,
+                primaryOn: theme.primaryOn
             }) === true;
         // 交付成功才标记 remindedAt，失败时下个周期自动重试
         if (delivered) {

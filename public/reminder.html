@@ -3,6 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <title>待办到期提醒</title>
+        <link rel="stylesheet" href="../src/styles/tokens.css" />
         <style>
             * {
                 box-sizing: border-box;
@@ -10,39 +11,22 @@
                 padding: 0;
             }
             :root {
-                /* 单卡片通知样式：接近系统通知的纯色卡片，不随主题色变化 */
-                --r-card-bg: #0a0a0c;
-                --r-card-border: rgba(255, 255, 255, 0.06);
-                --r-card-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 2px 0 rgba(255, 255, 255, 0.05) inset;
-                --r-text: #ffffff;
-                --r-muted: rgba(235, 235, 245, 0.46);
-                --r-divider: rgba(255, 255, 255, 0.1);
-                --r-danger: #ff453a;
-                --r-btn-bg: #0a84ff;
-                --r-btn-bg-hover: #2f95ff;
-                --r-btn-text: #ffffff;
-                --r-btn-shadow: 0 8px 20px rgba(10, 132, 255, 0.36);
-                --r-btn-sub-bg: rgba(255, 255, 255, 0.08);
-                --r-btn-sub-bg-hover: rgba(255, 255, 255, 0.14);
-                --r-btn-sub-text: rgba(235, 235, 245, 0.72);
-                --r-link: rgba(235, 235, 245, 0.6);
-            }
-            :root[data-appearance='light'] {
-                --r-card-bg: rgba(255, 255, 255, 0.97);
-                --r-card-border: rgba(15, 23, 42, 0.06);
-                --r-card-shadow: 0 16px 40px rgba(15, 23, 42, 0.2), 0 1px 0 rgba(255, 255, 255, 0.8) inset;
-                --r-text: #14161a;
-                --r-muted: rgba(60, 60, 67, 0.5);
-                --r-divider: rgba(60, 60, 67, 0.13);
-                --r-danger: #e11d48;
-                --r-btn-bg: #007aff;
-                --r-btn-bg-hover: #1f8bff;
-                --r-btn-text: #ffffff;
-                --r-btn-shadow: 0 8px 20px rgba(0, 122, 255, 0.32);
-                --r-btn-sub-bg: rgba(15, 23, 42, 0.06);
-                --r-btn-sub-bg-hover: rgba(15, 23, 42, 0.1);
-                --r-btn-sub-text: rgba(36, 49, 61, 0.7);
-                --r-link: rgba(36, 49, 61, 0.6);
+                /* 提醒窗与主面板共用同一套角色 token，只在这里映射成卡片变量 */
+                --r-card-bg: var(--color-bg-raised);
+                --r-card-border: var(--color-border-default);
+                --r-card-shadow: var(--shadow-panel);
+                --r-text: var(--color-text-primary);
+                --r-muted: var(--color-text-tertiary);
+                --r-divider: var(--color-border-default);
+                --r-danger: var(--color-danger);
+                --r-btn-bg: var(--brand-primary);
+                --r-btn-bg-hover: var(--brand-hover);
+                --r-btn-text: var(--brand-on);
+                --r-btn-shadow: var(--shadow-brand);
+                --r-btn-sub-bg: var(--color-fill-subtle);
+                --r-btn-sub-bg-hover: var(--color-fill-strong);
+                --r-btn-sub-text: var(--color-text-secondary);
+                --r-link: var(--color-text-tertiary);
             }
             html,
             body {

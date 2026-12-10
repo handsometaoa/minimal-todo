@@ -145,7 +145,7 @@
         hideWindow();
     });
 
-    // 跟随应用主题：无主题信息时回退系统深浅色
+    // 跟随应用主题：深浅色 + 品牌主色；无主题信息时回退系统深浅色
     function applyTheme(theme) {
         const root = document.documentElement;
         let appearance = 'dark';
@@ -155,6 +155,9 @@
             appearance = 'light';
         }
         root.dataset.appearance = appearance;
+        if (theme?.primary) root.style.setProperty('--primary', theme.primary);
+        if (theme?.primaryHover) root.style.setProperty('--primary-hover', theme.primaryHover);
+        if (theme?.primaryOn) root.style.setProperty('--primary-on', theme.primaryOn);
     }
 
     function handleData(payload) {
